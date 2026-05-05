@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IDS Dashboard</title>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useMemo } = React;
+
+    // ── Google Fonts injected once ──────────────────────────────
+    const fontLink = document.createElement("link");
+    fontLink.rel = "stylesheet";
+    fontLink.href =
+      "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Syne:wght@400;600;700&display=swap";
+    document.head.appendChild(fontLink);
+
+    // ============================================================
+    //  STYLES (injected as <style> tag)
+    // ============================================================
+    const CSS = `
+      .ids-wrap * { box-sizing: border-box; margin: 0; padding: 0; }
+
+      .ids-wrap {
+        font-family: 'Syne', sans-serif;
+        background: #0d0f14;
+        min-height: 100vh;
+        color: #e2e8f0;
+        padding: 2rem 1.5rem 4rem;
+      }
+
+      /* ── Header ── */
+      .ids-header {
+        display: flex; align-items: center; gap: 14px;
+        border-bottom: 1px solid rgba(255,255,255,0.08);
+        padding-bottom: 1.25rem; margin-bottom: 2rem;
+      }
+      .ids-logo {
+        width: 40px; height: 40px; border-radius: 10px;
+        background: rgba(239,68,68,0.15);
+        border: 1px solid rgba(239,68,68,0.3);
+        display: flex; align-items: center; justify-content: center;
+        flex-shrink: 0;
+      }
+      .ids-logo svg { width: 20px; height: 20px; }
+      .ids-title { font-size: 20px; font-weight: 700; letter-spacing: -0.4px; color: #f1f5f9; }
+      .ids-sub {
+        font-size: 12px; color: #64748b;
+        font-family: 'JetBrains Mono', monospace; margin-top: 3px;
+      }
+
+      /* ── Input Form ── */
+      .input-form {
+        background: #151820;
+        border: 1px solid rgba(255,255,255,0.07);
+        border-radius: 10px; padding: 1rem 1.25rem;
+        margin-bottom: 2rem;
+        display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+      }
+      .input-form input, .input-form select {
+        padding: 8px 12px; border: 1px solid rgba(255,255,255,0.1);
+        border-radius: 6px; background: #0d0f14; color: #e2e8f0;
+        font-size: 14px; font-family: 'JetBrains Mono', monospace;
+      }
+      .input-form button {
+        padding: 8px 16px; background: #ef4444; color: white;
+        border: none; border-radius: 6px; cursor: pointer;
+        font-weight: 600; font-size: 14px;
+      }
+      .input-form button:hover { background: #dc2626; }
+
+      /* ── Tabs ── */
+      .ids-tabs {
+        display: flex; gap: 2px; margin-bottom: 2rem;
+        background: #151820; border-radius: 10px; padding: 4px;
+        border: 1px solid rgba(255,255,255,0.06);
+      }
+      .ids-tab {
+        flex: 1; font-family: 'Syne', sans-serif; font-size: 13px;
+        font-weight: 600; padding: 8px 6px; cursor: pointer;
+        border: none; background: none; border-radius: 7px;
+        color: #64748b; transition: all 0.2s; white-space: nowrap;
+      }
+      .ids-tab.active {
+        background: #1e2330; color: #f1f5f9;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+      }
+      .ids-tab:hover:not(.active) { color: #94a3b8; }
+
+      /* ── Stat Grid ── */
+      .stat-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+        gap: 10px; margin-bottom: 2rem;
+      }
+      .stat-card {
+        background: #151820;
+        border: 1px solid rgba(255,255,255,0.07);
+        border-radius: 10px; padding: 14px 16px;
+        transition: border-color 0.2s;
+      }
+      .stat-card:hover { border-color: rgba(255,255,255,0.15); }
+      .stat-label {
+        font-size: 10px; color: #475569;
+        font-family: 'JetBrains Mono', monospace;
+        text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px;
+      }
+      .stat-value { font-size: 30px; font-weight: 700; line-height: 1; }
+      .c-success { color: #34d399; }
+      .c-danger  { color: #f87171; }
+      .c-info    { color: #60a5fa; }
+      .c-muted   { color: #94a3b8; }
+      .c-warn    { color: #fbbf24; }
+
+      /* ── Section Title ── */
+      .section-title {
+        font-size: 11px; font-weight: 600; letter-spacing: 1px;
+        text-transform: uppercase; color: #475569;
+        margin-bottom: 12px; font-family: 'JetBrains Mono', monospace;
+      }
+
+      /* ── Card ── */
+      .ids-card {
+        background: #151820;
+        border: 1px solid rgba(255,255,255,0.07);
+        border-radius: 10px; padding: 1rem 1.25rem;
+        margin-bottom: 1.5rem;
+      }
+
+      /* ── Table ── */
+      .ids-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+      .ids-table th {
+        text-align: left; font-size: 10px; font-weight: 500;
+        color: #475569; border-bottom: 1px solid rgba(255,255,255,0.06);
+        padding: 6px 10px; font-family: 'JetBrains Mono', monospace;
+        text-transform: uppercase; letter-spacing: 0.6px;
+      }
+      .ids-table td {
+        padding: 10px 10px;
+        border-bottom: 1px solid rgba(255,255,255,0.04);
+        color: #cbd5e1;
+      }
+      .ids-table tr:last-child td { border-bottom: none; }
+      .ids-table tr:hover td { background: rgba(255,255,255,0.02); }
+
+      /* ── Badge ── */
+      .badge {
+        font-size: 11px; font-weight: 600; padding: 3px 9px;
+        border-radius: 999px; font-family: 'JetBrains Mono', monospace;
+        display: inline-block; margin: 2px 3px 2px 0;
+      }
+      .badge-danger  { background: rgba(239,68,68,0.12);  color: #f87171; border: 1px solid rgba(239,68,68,0.25); }
+      .badge-warn    { background: rgba(251,191,36,0.12); color: #fbbf24; border: 1px solid rgba(251,191,36,0.25); }
+      .badge-info    { background: rgba(96,165,250,0.12); color: #60a5fa; border: 1px solid rgba(96,165,250,0.25); }
+      .badge-success { background: rgba(52,211,153,0.12); color: #34d399; border: 1px solid rgba(52,211,153,0.25); }
+
+      /* ── Risk bar ── */
+      .risk-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.04); }
+      .risk-row:last-child { border-bottom: none; }
+      .risk-name { font-family: 'JetBrains Mono', monospace; font-weight: 600; width: 52px; font-size: 14px; color: #e2e8f0; }
+      .risk-track { flex: 1; background: rgba(255,255,255,0.07); border-radius: 99px; height: 6px; overflow: hidden; }
+      .risk-fill  { height: 6px; border-radius: 99px; background: linear-gradient(90deg, #f87171, #ef4444); transition: width 0.8s cubic-bezier(.16,1,.3,1); }
+      .risk-score { font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 15px; color: #f87171; width: 28px; text-align: right; }
+
+      /* ── Top risk cards ── */
+      .top-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 1.5rem; }
+      .top-card {
+        background: #151820; border-radius: 10px; padding: 1.25rem;
+        text-align: center; border: 1px solid rgba(239,68,68,0.2);
+        position: relative; overflow: hidden;
+      }
+      .top-card::before {
+        content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+        background: linear-gradient(90deg, #ef4444, #f97316);
+      }
+      .top-rank { font-size: 10px; color: #64748b; font-family: 'JetBrains Mono', monospace; letter-spacing: 1px; margin-bottom: 6px; }
+      .top-name { font-size: 24px; font-weight: 700; font-family: 'JetBrains Mono', monospace; color: #f1f5f9; }
+      .top-score-label { font-size: 12px; color: #f87171; margin-top: 6px; font-family: 'JetBrains Mono', monospace; }
+
+      /* ── Suspect card ── */
+      .suspect-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,0.04); }
+      .suspect-row:last-child { border-bottom: none; }
+      .suspect-avatar {
+        width: 36px; height: 36px; border-radius: 50%;
+        background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.3);
+        display: flex; align-items: center; justify-content: center;
+        font-weight: 700; font-size: 13px; color: #f87171; flex-shrink: 0;
+      }
+      .suspect-name { font-family: 'JetBrains Mono', monospace; font-weight: 600; font-size: 15px; color: #e2e8f0; margin-bottom: 5px; }
+
+      /* ── Rule card ── */
+      .rule-row { display: flex; align-items: flex-start; gap: 12px; padding: 14px 0; border-bottom: 1px solid rgba(255,255,255,0.04); }
+      .rule-row:last-child { border-bottom: none; }
+      .rule-num {
+        width: 26px; height: 26px; border-radius: 6px;
+        background: rgba(251,191,36,0.12); border: 1px solid rgba(251,191,36,0.25);
+        color: #fbbf24; font-size: 11px; font-weight: 700;
+        display: flex; align-items: center; justify-content: center;
+        flex-shrink: 0; font-family: 'JetBrains Mono', monospace;
+      }
+      .rule-title { font-weight: 600; font-size: 14px; color: #e2e8f0; margin-bottom: 4px; }
+      .rule-desc  { font-size: 13px; color: #64748b; line-height: 1.6; }
+
+      /* ── Report ── */
+      .report-box {
+        background: #0a0c10; border-radius: 10px;
+        border: 1px solid rgba(255,255,255,0.07);
+        padding: 1.25rem 1.5rem;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 13px; line-height: 2;
+        white-space: pre; overflow-x: auto;
+        margin-bottom: 1.5rem;
+      }
+      .r-head { color: #f87171; font-weight: 700; }
+      .r-key  { color: #60a5fa; }
+      .r-dim  { color: #475569; }
+      .r-val  { color: #cbd5e1; }
+
+      /* ── Action item ── */
+      .action-row { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,0.04); }
+      .action-row:last-child { border-bottom: none; }
+      .action-num {
+        width: 24px; height: 24px; border-radius: 50%;
+        background: rgba(251,191,36,0.12); color: #fbbf24;
+        font-size: 11px; font-weight: 700;
+        display: flex; align-items: center; justify-content: center;
+        flex-shrink: 0; margin-top: 1px;
+      }
+      .action-text { font-size: 14px; color: #cbd5e1; line-height: 1.5; }
+
+      /* ── Formula badges ── */
+      .formula-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 1.5rem; }
+
+      /* ── Mono util ── */
+      .mono { font-family: 'JetBrains Mono', monospace; }
+    `;
+
+    // ============================================================
+    //  COMPONENT
+    // ============================================================
+    function IDSDashboard() {
+      const [loginLogs, setLoginLogs] = useState([
+        { username: "ali",  ip: "192.168.1.2", status: "failed"  },
+        { username: "sara", ip: "192.168.1.3", status: "success" },
+        { username: "ali",  ip: "192.168.1.2", status: "failed"  },
+        { username: "john", ip: "10.0.0.5",    status: "failed"  },
+        { username: "ali",  ip: "192.168.1.2", status: "failed"  },
+        { username: "sara", ip: "192.168.1.4", status: "failed"  },
+        { username: "john", ip: "10.0.0.5",    status: "success" },
+        { username: "mike", ip: "172.16.0.2",  status: "failed"  },
+        { username: "mike", ip: "172.16.0.2",  status: "failed"  },
+        { username: "mike", ip: "172.16.0.2",  status: "failed"  },
+        { username: "sara", ip: "192.168.1.4", status: "success" },
+      ]);
+
+      const [newUsername, setNewUsername] = useState("");
+      const [newIP, setNewIP] = useState("");
+      const [newStatus, setNewStatus] = useState("success");
+
+      const [activeTab, setActiveTab] = useState("log");
+
+      // Compute derived data
+      const totalSuccess = useMemo(() => loginLogs.filter(({ status }) => status === "success").length, [loginLogs]);
+      const totalFailed = useMemo(() => loginLogs.filter(({ status }) => status === "failed").length, [loginLogs]);
+
+      const userStats = useMemo(() => {
+        const stats = {};
+        loginLogs.forEach(({ username, ip, status }) => {
+          if (!stats[username]) stats[username] = { total: 0, success: 0, failed: 0, ips: new Set() };
+          stats[username].total++;
+          stats[username][status]++;
+          stats[username].ips.add(ip);
+        });
+        return stats;
+      }, [loginLogs]);
+
+      const suspects = useMemo(() => {
+        const brute = new Set(Object.entries(userStats).filter(([, s]) => s.failed >= 3).map(([u]) => u));
+        const hopping = new Set(Object.entries(userStats).filter(([, s]) => s.ips.size > 1).map(([u]) => u));
+        return Array.from(new Set([...brute, ...hopping])).map((u) => ({
+          username: u,
+          bruteForce: brute.has(u),
+          ipHopping: hopping.has(u),
+        }));
+      }, [userStats]);
+
+      const riskScores = useMemo(() => Object.entries(userStats)
+        .map(([username, s]) => ({
+          username,
+          score: s.failed * 2 + s.success * 1 + (s.ips.size - 1) * 3,
+        }))
+        .sort((a, b) => b.score - a.score), [userStats]);
+
+      const topRisk = useMemo(() => riskScores.slice(0, 2), [riskScores]);
+      const maxScore = riskScores[0]?.score || 1;
+
+      const RECOMMENDED_ACTIONS = [
+        "Lock accounts after 3 consecutive failed login attempts",
+        "Implement Multi-Factor Authentication (MFA) for all users",
+        "Monitor and flag logins from multiple IP addresses",
+        "Set up real-time alerting for brute-force patterns",
+        "Audit and review all authentication logs regularly",
+      ];
+
+      const tabs = [
+        { id: "log",        label: "Task 1 — Log Analysis" },
+        { id: "suspicious", label: "Task 2 — Detection"    },
+        { id: "risk",       label: "Task 3 — Risk Score"   },
+        { id: "report",     label: "Task 4 — Report"       },
+      ];
+
+      // ── Report lines ────────────────────────────────────────
+      const reportLines = [
+        { text: "---- SECURITY REPORT ----", cls: "r-head" },
+        { text: "", cls: "r-val" },
+        { text: "High Risk Users:", cls: "r-key" },
+        ...topRisk.map((u, i) => ({ text: `  ${i + 1}. ${u.username}`, cls: "r-val" })),
+        { text: "", cls: "r-val" },
+        { text: "User Risk Scores:", cls: "r-key" },
+        ...riskScores.map((u) => ({ text: `  ${u.username.padEnd(8)}: ${u.score}`, cls: "r-val" })),
+        { text: "", cls: "r-val" },
+        { text: "Suspicious Users Detected:", cls: "r-key" },
+        ...suspects.map((u) => {
+          const flags = [
+            u.bruteForce && "Brute Force Suspect",
+            u.ipHopping  && "IP Hopping Suspect",
+          ].filter(Boolean).join(", ");
+          return { text: `  ${u.username.padEnd(8)} → ${flags}`, cls: "r-val" };
+        }),
+        { text: "", cls: "r-val" },
+        { text: "Login Attempts Per User:", cls: "r-key" },
+        ...Object.entries(userStats).map(([u, s]) => ({
+          text: `  ${u.padEnd(8)}: ${s.total}`, cls: "r-val",
+        })),
+        { text: "", cls: "r-val" },
+        { text: "Recommended Security Actions:", cls: "r-key" },
+        ...RECOMMENDED_ACTIONS.map((a, i) => ({ text: `  ${i + 1}. ${a}`, cls: "r-val" })),
+      ];
+
+      const addLogin = () => {
+        if (newUsername && newIP) {
+          setLoginLogs([...loginLogs, { username: newUsername, ip: newIP, status: newStatus }]);
+          setNewUsername("");
+          setNewIP("");
+          setNewStatus("success");
+        }
+      };
+
+      return (
+        <>
+          <style>{CSS}</style>
+
+          <div className="ids-wrap">
+            {/* ── Header ── */}
+            <div className="ids-header">
+              <div className="ids-logo">
+                <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path
+                    d="M10 1L2 5V10C2 14.1 5.6 17.9 10 19C14.4 17.9 18 14.1 18 10V5L10 1Z"
+                    stroke="#f87171" strokeWidth="1.5" fill="none"
+                  />
+                  <path d="M7 10L9 12L13 8" stroke="#f87171" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </div>
+              <div>
+                <div className="ids-title">Intrusion Detection System</div>
+                <div className="ids-sub">
+                  Web Technologies — Assignment 3 &nbsp;|&nbsp; {loginLogs.length} log entries analyzed
+                </div>
+              </div>
+            </div>
+
+            {/* ── Input Form ── */}
+            <div className="input-form">
+              <input
+                type="text"
+                placeholder="Username"
+                value={newUsername}
+                onChange={(e) => setNewUsername(e.target.value)}
+              />
+              <input
+                type="text"
+                placeholder="IP Address"
+                value={newIP}
+                onChange={(e) => setNewIP(e.target.value)}
+              />
+              <select value={newStatus} onChange={(e) => setNewStatus(e.target.value)}>
+                <option value="success">Success</option>
+                <option value="failed">Failed</option>
+              </select>
+              <button onClick={addLogin}>Add Login</button>
+            </div>
+
+            {/* ── Tabs ── */}
+            <div className="ids-tabs">
+              {tabs.map((t) => (
+                <button
+                  key={t.id}
+                  className={`ids-tab${activeTab === t.id ? " active" : ""}`}
+                  onClick={() => setActiveTab(t.id)}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            {/* ══════════════════════════════════════════════════
+                TASK 1 — LOG ANALYSIS
+            ══════════════════════════════════════════════════ */}
+            {activeTab === "log" && (
+              <div>
+                {/* Stat cards */}
+                <div className="stat-grid">
+                  {[
+                    { label: "Total Logins",    value: loginLogs.length, cls: "c-muted"   },
+                    { label: "Successful",      value: totalSuccess,     cls: "c-success"  },
+                    { label: "Failed",          value: totalFailed,      cls: "c-danger"   },
+                    { label: "Unique Users",    value: Object.keys(userStats).length, cls: "c-info" },
+                    { label: "Threats Found",   value: suspects.length,  cls: "c-danger"   },
+                  ].map(({ label, value, cls }) => (
+                    <div className="stat-card" key={label}>
+                      <div className="stat-label">{label}</div>
+                      <div className={`stat-value ${cls}`}>{value}</div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Attempts table */}
+                <div className="section-title">Login attempts per user</div>
+                <div className="ids-card">
+                  <table className="ids-table">
+                    <thead>
+                      <tr>
+                        <th>User</th>
+                        <th>Total</th>
+                        <th>Success</th>
+                        <th>Failed</th>
+                        <th>IPs Used</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {Object.entries(userStats).map(([u, s]) => (
+                        <tr key={u}>
+                          <td className="mono" style={{ fontWeight: 600, color: "#e2e8f0" }}>{u}</td>
+                          <td>{s.total}</td>
+                          <td className="c-success">{s.success}</td>
+                          <td className="c-danger">{s.failed}</td>
+                          <td className="mono" style={{ fontSize: 12, color: "#64748b" }}>
+                            {[...s.ips].join(", ")}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* ══════════════════════════════════════════════════
+                TASK 2 — SUSPICIOUS BEHAVIOR
+            ══════════════════════════════════════════════════ */}
+            {activeTab === "suspicious" && (
+              <div>
+                <div className="section-title">Detected threats</div>
+                <div className="ids-card">
+                  {suspects.map(({ username, bruteForce, ipHopping }) => (
+                    <div className="suspect-row" key={username}>
+                      <div className="suspect-avatar">{username[0].toUpperCase()}</div>
+                      <div>
+                        <div className="suspect-name">{username}</div>
+                        <div>
+                          {bruteForce && <span className="badge badge-danger">Brute Force Suspect</span>}
+                          {ipHopping  && <span className="badge badge-warn">IP Hopping Suspect</span>}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="section-title">Detection rules</div>
+                <div className="ids-card">
+                  <div className="rule-row">
+                    <div className="rule-num">R1</div>
+                    <div>
+                      <div className="rule-title">Brute Force Attack</div>
+                      <div className="rule-desc">
+                        Triggered when a user has 3 or more failed login attempts. Brute force
+                        is dangerous because automated tools can test thousands of passwords per
+                        second — silently bypassing weak credentials without detection.
+                      </div>
+                    </div>
+                  </div>
+                  <div className="rule-row">
+                    <div className="rule-num">R2</div>
+                    <div>
+                      <div className="rule-title">IP Hopping</div>
+                      <div className="rule-desc">
+                        Triggered when the same username logs in from 2 or more different IP
+                        addresses. Legitimate users rarely switch IPs quickly — this typically
+                        indicates stolen credentials tested via VPNs, proxies, or botnets.
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ══════════════════════════════════════════════════
+                TASK 3 — RISK SCORE
+            ══════════════════════════════════════════════════ */}
+            {activeTab === "risk" && (
+              <div>
+                <div className="section-title">Risk score formula</div>
+                <div className="formula-row">
+                  <span className="badge badge-danger">Failed login = +2</span>
+                  <span className="badge badge-success">Successful login = +1</span>
+                  <span className="badge badge-warn">IP change = +3</span>
+                </div>
+
+                <div className="section-title">All user risk scores</div>
+                <div className="ids-card">
+                  {riskScores.map(({ username, score }) => (
+                    <div className="risk-row" key={username}>
+                      <div className="risk-name">{username}</div>
+                      <div className="risk-track">
+                        <div
+                          className="risk-fill"
+                          style={{ width: `${Math.round((score / maxScore) * 100)}%` }}
+                        />
+                      </div>
+                      <div className="risk-score">{score}</div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="section-title">Top 2 highest risk users</div>
+                <div className="top-grid">
+                  {topRisk.map(({ username, score }, i) => (
+                    <div className="top-card" key={username}>
+                      <div className="top-rank">#{i + 1} HIGH RISK</div>
+                      <div className="top-name">{username}</div>
+                      <div className="top-score-label">Risk Score: {score}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* ══════════════════════════════════════════════════
+                TASK 4 — SECURITY REPORT
+            ══════════════════════════════════════════════════ */}
+            {activeTab === "report" && (
+              <div>
+                <div className="section-title">Security report output</div>
+                <div className="report-box">
+                  {reportLines.map((line, i) => (
+                    <span key={i} className={line.cls}>
+                      {line.text}
+                      {"\n"}
+                    </span>
+                  ))}
+                </div>
+
+                <div className="section-title">Recommended actions</div>
+                <div className="ids-card">
+                  {RECOMMENDED_ACTIONS.map((action, i) => (
+                    <div className="action-row" key={i}>
+                      <div className="action-num">{i + 1}</div>
+                      <div className="action-text">{action}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </>
+      );
+    }
+
+    ReactDOM.render(<IDSDashboard />, document.getElementById('root'));
+  </script>
+</body>
+</html>
